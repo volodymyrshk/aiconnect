@@ -409,12 +409,14 @@ const ANTHROPIC_ERROR_TYPES: Record<number, string> = {
   529: 'overloaded_error',
 };
 
+// Anthropic names the cause of an error in `details.error_code`, which its SDK gives the app as `error.errorCode`. The
+// failure's code goes there, as it goes in `code` of OpenAI's errors: a 429 alone does not tell an account with no
+// credit left from one that is only busy.
 function errorBody(error: WalletRequestError) {
   const type = ANTHROPIC_ERROR_TYPES[error.status] ?? errorType(error.status);
-  if (error.message === THREAD_NOT_FOUND) {
-    return { type: 'error', error: { type, message: error.message, details: { error_code: 'thread_not_found' } } };
-  }
-  return { type: 'error', error: { type, message: error.message } };
+  const code = error.message === THREAD_NOT_FOUND ? 'thread_not_found' : error.code;
+  const details = code ? { details: { error_code: code } } : {};
+  return { type: 'error', error: { type, message: error.message, ...details } };
 }
 
 export const anthropicMessages: WireProtocol = {
